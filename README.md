@@ -1,1 +1,0 @@
-# chamo_cho
