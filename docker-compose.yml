@@ -1,0 +1,130 @@
+
+services:
+  # ==========================
+  # 🗄️ PostgreSQL Database
+  # ==========================
+  postgres:
+    image: postgres:16
+    container_name: chamocho_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: chamosho_user
+      POSTGRES_PASSWORD: chaima
+      POSTGRES_DB: chamosho_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
+  # ==========================
+  # 🧰 pgAdmin
+  # ==========================
+  pgadmin:
+    image: dpage/pgadmin4
+    container_name: chamocho_pgadmin
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@chamosho.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+      PGADMIN_CONFIG_SERVER_MODE: 'False'   # لمنع أخطاء CSRF
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin     # لحفظ إعداداتك واتصالاتك
+
+  # ==========================
+  # ⚡ Redis (Cache & Queue)
+  # ==========================
+  redis:
+    image: redis:7
+    container_name: chamocho_redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  # ==========================
+  # 🗂️ MinIO (S3-like storage)
+  # ==========================
+  minio:
+    image: minio/minio
+    container_name: chamocho_minio
+    command: server /data --console-address ":9001"
+    restart: always
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: password123
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Console (Dashboard)
+    volumes:
+      - minio_data:/data
+
+  # ==========================
+  # 📧 MailDev (Email testing)
+  # ==========================
+  maildev:
+    image: maildev/maildev
+    container_name: chamocho_maildev
+    restart: always
+    ports:
+      - "1080:1080"   # واجهة الويب
+      - "1025:1025"   # منفذ SMTP
+
+  # ==========================
+  # 🚀 Backend (NestJS)
+  # ==========================
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chamocho_backend
+    restart: always
+    env_file:
+      - ./backend/.env
+    ports:
+      - "3001:3001"   # API
+      - "5555:5555"   # Prisma Studio
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
+    command: >
+      sh -c "npx prisma migrate deploy &&
+             pnpm start:dev"
+
+  # ==========================
+  # 💻 Frontend (Next.js)
+  # ==========================
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chamocho_frontend
+    restart: always
+    env_file:
+      - ./frontend/.env.local
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/usr/src/app
+      - /usr/src/app/node_modules
+    command: >
+      sh -c "pnpm dev"
+
+# ==========================
+# 🗂️ Volumes
+# ==========================
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  pgadmin_data:

@@ -1,15 +1,394 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
-  output   = "../generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String          @id @default(cuid())
+  name           String
+  email          String          @unique
+  password       String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  role           UserRole        @default(CUSTOMER)
+  profileImage   String?
+  phoneNumber    String?         @unique
+  activityLogs   ActivityLog[]
+  ads            Ad[]
+  addresses      Address[]
+  blogPosts      BlogPost[]
+  cart           Cart?
+  subscriptions  Newsletter[]
+  notifications  Notification[]
+  orders         Order[]
+  reviews        Review[]
+  supportTickets SupportTicket[]
+  wishlist       Wishlist?
+  coupons        Coupon[]        @relation("UserCoupons")
+}
+
+model Product {
+  id            String               @id @default(cuid())
+  name          String
+  description   String
+  price         Float
+  sku           String               @unique
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  cartItems     CartItem[]
+  inventory     Inventory?
+  orderItems    OrderItem[]
+  categories    ProductCategory[]
+  images        ProductImage[]
+  tags          ProductTag[]
+  translations  ProductTranslation[]
+  reviews       Review[]
+  variants      Variant[]
+  wishlistItems WishlistItem[]
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model Category {
+  id           String                @id @default(cuid())
+  name         String
+  translations CategoryTranslation[]
+  products     ProductCategory[]
+}
+
+model ProductCategory {
+  productId  String
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+  product    Product  @relation(fields: [productId], references: [id])
+
+  @@id([productId, categoryId])
+}
+
+model Tag {
+  id       String       @id @default(cuid())
+  name     String       @unique
+  products ProductTag[]
+}
+
+model ProductTag {
+  productId String
+  tagId     String
+  product   Product @relation(fields: [productId], references: [id])
+  tag       Tag     @relation(fields: [tagId], references: [id])
+
+  @@id([productId, tagId])
+}
+
+model Variant {
+  id        String  @id @default(cuid())
+  productId String
+  price     Float
+  stock     Int
+  name      String
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model ProductTranslation {
+  id          String  @id @default(cuid())
+  productId   String
+  language    String
+  name        String
+  description String
+  product     Product @relation(fields: [productId], references: [id])
+}
+
+model CategoryTranslation {
+  id         String   @id @default(cuid())
+  categoryId String
+  language   String
+  name       String
+  category   Category @relation(fields: [categoryId], references: [id])
+}
+
+model Cart {
+  id     String     @id @default(cuid())
+  userId String     @unique
+  user   User       @relation(fields: [userId], references: [id])
+  items  CartItem[]
+}
+
+model CartItem {
+  id        String  @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int
+  cart      Cart    @relation(fields: [cartId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model Wishlist {
+  id     String         @id @default(cuid())
+  userId String         @unique
+  user   User           @relation(fields: [userId], references: [id])
+  items  WishlistItem[]
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  wishlistId String
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id])
+}
+
+model Order {
+  id               String          @id @default(cuid())
+  userId           String
+  total            Float
+  status           OrderStatus     @default(PENDING)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  shippingId       String?
+  shippingMethodId String?
+  invoice          Invoice?
+  shipping         Shipping?       @relation(fields: [shippingId], references: [id])
+  shippingMethod   ShippingMethod? @relation(fields: [shippingMethodId], references: [id])
+  user             User            @relation(fields: [userId], references: [id])
+  items            OrderItem[]
+  payments         Payment[]
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Float
+  order     Order   @relation(fields: [orderId], references: [id])
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  orderId   String
+  amount    Float
+  status    PaymentStatus
+  createdAt DateTime      @default(now())
+  method    PaymentMethod
+  order     Order         @relation(fields: [orderId], references: [id])
+}
+
+model Shipping {
+  id             String         @id @default(cuid())
+  address        String
+  status         ShippingStatus @default(PENDING)
+  trackingNumber String?
+  orders         Order[]
+}
+
+model ShippingMethod {
+  id     String  @id @default(cuid())
+  name   String
+  price  Float
+  orders Order[]
+}
+
+model Invoice {
+  id       String   @id @default(cuid())
+  orderId  String   @unique
+  pdfUrl   String
+  issuedAt DateTime @default(now())
+  order    Order    @relation(fields: [orderId], references: [id])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  userId    String
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([productId, userId])
+}
+
+model Coupon {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  discount  Float
+  expiresAt DateTime
+  usedBy    User[]   @relation("UserCoupons")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  title     String
+  type      String
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model BlogPost {
+  id        String   @id @default(cuid())
+  title     String
+  slug      String   @unique
+  content   String
+  authorId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  author    User     @relation(fields: [authorId], references: [id])
+}
+
+model Newsletter {
+  id         String   @id @default(cuid())
+  email      String   @unique
+  subscribed Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+}
+
+model Address {
+  id      String @id @default(cuid())
+  userId  String
+  city    String
+  country String
+  postal  String
+  street  String
+  user    User   @relation(fields: [userId], references: [id])
+}
+
+model Inventory {
+  id        String   @id @default(cuid())
+  productId String   @unique
+  quantity  Int
+  updatedAt DateTime @updatedAt
+  product   Product  @relation(fields: [productId], references: [id])
+}
+
+model Ad {
+  id        String   @id @default(cuid())
+  title     String
+  imageUrl  String?
+  createdAt DateTime @default(now())
+  userId    String?
+  content   String
+  endsAt    DateTime
+  startsAt  DateTime
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model SupportTicket {
+  id        String       @id @default(cuid())
+  userId    String
+  subject   String
+  message   String
+  status    TicketStatus @default(OPEN)
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  type      String
+  userId    String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+}
+
+model Integration {
+  id        String   @id @default(cuid())
+  provider  String
+  apiKey    String
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model SearchIndex {
+  id        String   @id @default(cuid())
+  entity    String
+  entityId  String
+  content   String
+  createdAt DateTime @default(now())
+  language  String?
+}
+
+model ScheduledJob {
+  id         String    @id @default(cuid())
+  name       String
+  type       String
+  payload    Json?
+  status     JobStatus @default(PENDING)
+  runAt      DateTime
+  createdAt  DateTime  @default(now())
+  retryCount Int       @default(0)
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+  SELLER
+  SUPPORT
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CARD
+  PAYPAL
+  STRIPE
+  CASH_ON_DELIVERY
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum ShippingStatus {
+  PENDING
+  SHIPPED
+  IN_TRANSIT
+  DELIVERED
+}
+
+enum TicketStatus {
+  OPEN
+  CLOSED
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
 }
